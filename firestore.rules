@@ -1,0 +1,127 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' || 
+         (request.auth.token.email == "raj.golakiya0@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.matches("^\\d{10}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'role', 'phone', 'displayName', 'photoURL', 'createdAt', 'addresses']) &&
+             data.uid == request.auth.uid &&
+             data.email == request.auth.token.email &&
+             data.role in ['admin', 'seller', 'customer', 'delivery'] &&
+             isValidPhone(data.phone) &&
+             data.displayName is string && data.displayName.size() > 0;
+    }
+
+    function isValidPharmacy(data) {
+      return hasOnlyAllowedFields(['id', 'sellerId', 'name', 'address', 'city', 'state', 'phone', 'verificationStatus', 'rating', 'deliveryTime', 'deliveryFee', 'image']) &&
+             data.sellerId == request.auth.uid &&
+             isValidPhone(data.phone) &&
+             data.verificationStatus in ['pending', 'verified', 'rejected'];
+    }
+
+    function isValidMedicine(data) {
+      return hasOnlyAllowedFields(['id', 'brandName', 'genericName', 'manufacturer', 'dosageForm', 'strength', 'rxRequired', 'description', 'image', 'category']) &&
+             data.brandName is string && data.brandName.size() > 0;
+    }
+
+    function isValidInventory(data) {
+      return hasOnlyAllowedFields(['id', 'pharmacyId', 'medicineId', 'price', 'discountPrice', 'stock', 'isVisible', 'isFeatured']) &&
+             data.price is number && data.price >= 0 &&
+             data.stock is number && data.stock >= 0;
+    }
+
+    function isValidOrder(data) {
+      return hasOnlyAllowedFields(['id', 'customerId', 'pharmacyId', 'items', 'totalAmount', 'status', 'paymentStatus', 'paymentMethod', 'shippingAddress', 'createdAt', 'prescriptionUrl']) &&
+             data.customerId == request.auth.uid &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.status in ['pending', 'confirmed', 'packed', 'ready', 'on_the_way', 'picked_up', 'delivered', 'cancelled'];
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role != 'admin' || isAdmin());
+      allow update: if isOwner(userId) && isValidUser(request.resource.data) && (request.resource.data.role == resource.data.role || isAdmin());
+    }
+
+    match /pharmacies/{pharmacyId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidPharmacy(request.resource.data);
+      allow update: if (isAuthenticated() && resource.data.sellerId == request.auth.uid && isValidPharmacy(request.resource.data)) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /medicines/{medicineId} {
+      allow read: if true;
+      allow create, update, delete: if isAdmin();
+    }
+
+    match /inventory/{itemId} {
+      allow read: if true;
+      allow create: if isAuthenticated() && isValidInventory(request.resource.data);
+      allow update: if (isAuthenticated() && get(/databases/$(database)/documents/pharmacies/$(resource.data.pharmacyId)).data.sellerId == request.auth.uid) || isAdmin();
+      allow delete: if (isAuthenticated() && get(/databases/$(database)/documents/pharmacies/$(resource.data.pharmacyId)).data.sellerId == request.auth.uid) || isAdmin();
+    }
+
+    match /orders/{orderId} {
+      allow read: if isAuthenticated() && (resource.data.customerId == request.auth.uid || get(/databases/$(database)/documents/pharmacies/$(resource.data.pharmacyId)).data.sellerId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated() && isValidOrder(request.resource.data);
+      allow update: if isAuthenticated() && (resource.data.customerId == request.auth.uid || get(/databases/$(database)/documents/pharmacies/$(resource.data.pharmacyId)).data.sellerId == request.auth.uid || isAdmin());
+    }
+
+    match /deliveryAssignments/{assignmentId} {
+      allow read: if isAuthenticated() && (resource.data.deliveryStaffId == request.auth.uid || isAdmin());
+      allow create: if isAdmin() || (isAuthenticated() && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'seller');
+      allow update: if isAuthenticated() && (resource.data.deliveryStaffId == request.auth.uid || isAdmin());
+    }
+
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated() && resource.data.userId == request.auth.uid;
+      allow create: if true; // System can create notifications
+      allow update: if isAuthenticated() && resource.data.userId == request.auth.uid && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
+      allow delete: if isAuthenticated() && resource.data.userId == request.auth.uid;
+    }
+
+    match /supportTickets/{ticketId} {
+      allow read: if isAuthenticated() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isAuthenticated();
+      allow update: if isAdmin();
+    }
+  }
+}

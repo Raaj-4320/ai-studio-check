@@ -1,0 +1,150 @@
+{
+  "entities": {
+    "users": {
+      "title": "User",
+      "description": "A user of the application (Admin, Seller, Customer, Delivery Agent)",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "The unique identifier for the user (from Firebase Auth)" },
+        "email": { "type": "string", "format": "email", "description": "The user's email address" },
+        "role": { "type": "string", "enum": ["admin", "seller", "customer", "delivery"], "description": "The user's role" },
+        "phone": { "type": "string", "description": "The user's 10-digit phone number" },
+        "displayName": { "type": "string", "description": "The user's display name" },
+        "photoURL": { "type": "string", "description": "The user's profile photo URL" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the user account was created" },
+        "addresses": { "type": "array", "items": { "type": "object" }, "description": "List of user addresses" }
+      },
+      "required": ["uid", "email", "role", "phone", "displayName"]
+    },
+    "pharmacies": {
+      "title": "Pharmacy",
+      "description": "A pharmacy registered in the system",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the pharmacy" },
+        "sellerId": { "type": "string", "description": "The UID of the seller who owns this pharmacy" },
+        "name": { "type": "string", "description": "The name of the pharmacy" },
+        "address": { "type": "string", "description": "The physical address of the pharmacy" },
+        "city": { "type": "string", "description": "The city where the pharmacy is located" },
+        "state": { "type": "string", "description": "The state where the pharmacy is located" },
+        "phone": { "type": "string", "description": "The pharmacy's 10-digit contact phone number" },
+        "verificationStatus": { "type": "string", "enum": ["pending", "verified", "rejected"], "description": "The verification status of the pharmacy" },
+        "rating": { "type": "number", "description": "The average rating of the pharmacy" },
+        "deliveryTime": { "type": "string", "description": "Estimated delivery time" },
+        "deliveryFee": { "type": "number", "description": "Delivery fee for the pharmacy" },
+        "image": { "type": "string", "description": "URL of the pharmacy's image" }
+      },
+      "required": ["id", "sellerId", "name", "address", "city", "state", "phone", "verificationStatus"]
+    },
+    "medicines": {
+      "title": "Medicine",
+      "description": "Master data for a medicine",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the medicine" },
+        "brandName": { "type": "string", "description": "The brand name of the medicine" },
+        "genericName": { "type": "string", "description": "The generic name of the medicine" },
+        "manufacturer": { "type": "string", "description": "The manufacturer of the medicine" },
+        "dosageForm": { "type": "string", "description": "The dosage form (e.g., Tablet, Capsule, Syrup)" },
+        "strength": { "type": "string", "description": "The strength of the medicine (e.g., 500mg)" },
+        "rxRequired": { "type": "boolean", "description": "Whether a prescription is required for this medicine" },
+        "description": { "type": "string", "description": "A brief description of the medicine" },
+        "image": { "type": "string", "description": "URL of the medicine's image" },
+        "category": { "type": "string", "description": "The category of the medicine" }
+      },
+      "required": ["id", "brandName", "genericName", "dosageForm", "strength", "rxRequired"]
+    },
+    "inventory": {
+      "title": "Inventory Item",
+      "description": "A medicine listed by a pharmacy in its inventory",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the inventory item" },
+        "pharmacyId": { "type": "string", "description": "The ID of the pharmacy that owns this inventory item" },
+        "medicineId": { "type": "string", "description": "The ID of the medicine from the master list" },
+        "price": { "type": "number", "description": "The selling price of the medicine" },
+        "discountPrice": { "type": "number", "description": "The discounted price of the medicine (optional)" },
+        "stock": { "type": "number", "description": "The current stock level" },
+        "isVisible": { "type": "boolean", "description": "Whether the item is visible to customers" },
+        "isFeatured": { "type": "boolean", "description": "Whether the item is featured in the pharmacy's listing" }
+      },
+      "required": ["id", "pharmacyId", "medicineId", "price", "stock", "isVisible"]
+    },
+    "orders": {
+      "title": "Order",
+      "description": "An order placed by a customer",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the order" },
+        "customerId": { "type": "string", "description": "The UID of the customer who placed the order" },
+        "pharmacyId": { "type": "string", "description": "The ID of the pharmacy that will fulfill the order" },
+        "items": { "type": "array", "items": { "type": "object" }, "description": "List of items in the order" },
+        "totalAmount": { "type": "number", "description": "The total amount of the order" },
+        "status": { "type": "string", "enum": ["pending", "confirmed", "packed", "ready", "on_the_way", "picked_up", "delivered", "cancelled"], "description": "The current status of the order" },
+        "paymentStatus": { "type": "string", "enum": ["pending", "completed", "failed", "refunded"], "description": "The status of the payment" },
+        "paymentMethod": { "type": "string", "enum": ["online", "cod"], "description": "The payment method used" },
+        "shippingAddress": { "type": "object", "description": "The shipping address for the order" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the order was placed" },
+        "prescriptionUrl": { "type": "string", "description": "URL of the uploaded prescription (if required)" }
+      },
+      "required": ["id", "customerId", "pharmacyId", "items", "totalAmount", "status", "paymentStatus", "paymentMethod", "shippingAddress", "createdAt"]
+    },
+    "deliveryAssignments": {
+      "title": "Delivery Assignment",
+      "description": "An assignment of an order to a delivery agent",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the assignment" },
+        "orderId": { "type": "string", "description": "The ID of the order to be delivered" },
+        "deliveryStaffId": { "type": "string", "description": "The UID of the delivery agent assigned to the order" },
+        "status": { "type": "string", "enum": ["assigned", "picked_up", "delivered", "cancelled"], "description": "The status of the delivery assignment" },
+        "assignedAt": { "type": "string", "format": "date-time", "description": "When the assignment was made" },
+        "pickedUpAt": { "type": "string", "format": "date-time", "description": "When the order was picked up" },
+        "deliveredAt": { "type": "string", "format": "date-time", "description": "When the order was delivered" },
+        "pickupOtp": { "type": "string", "description": "OTP for order pickup" },
+        "deliveryOtp": { "type": "string", "description": "OTP for order delivery" }
+      },
+      "required": ["id", "orderId", "deliveryStaffId", "status", "assignedAt", "pickupOtp", "deliveryOtp"]
+    },
+    "notifications": {
+      "title": "Notification",
+      "description": "A notification for a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the notification" },
+        "userId": { "type": "string", "description": "The UID of the user who should receive the notification" },
+        "title": { "type": "string", "description": "The title of the notification" },
+        "message": { "type": "string", "description": "The message content of the notification" },
+        "type": { "type": "string", "enum": ["order", "payment", "delivery", "system"], "description": "The type of notification" },
+        "isRead": { "type": "boolean", "description": "Whether the notification has been read" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the notification was created" }
+      },
+      "required": ["id", "userId", "title", "message", "type", "isRead", "createdAt"]
+    },
+    "supportTickets": {
+      "title": "Support Ticket",
+      "description": "A support ticket raised by a user",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Unique identifier for the ticket" },
+        "userId": { "type": "string", "description": "The UID of the user who raised the ticket" },
+        "subject": { "type": "string", "description": "The subject of the ticket" },
+        "message": { "type": "string", "description": "The message content of the ticket" },
+        "status": { "type": "string", "enum": ["open", "in-progress", "resolved", "closed"], "description": "The current status of the ticket" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "When the ticket was created" },
+        "category": { "type": "string", "description": "The category of the ticket" }
+      },
+      "required": ["id", "userId", "subject", "message", "status", "createdAt"]
+    }
+  },
+  "firestore": {
+    "users": { "schema": "users", "description": "Collection of user profiles" },
+    "pharmacies": { "schema": "pharmacies", "description": "Collection of pharmacies" },
+    "medicines": { "schema": "medicines", "description": "Collection of master medicine data" },
+    "inventory": { "schema": "inventory", "description": "Collection of pharmacy inventories" },
+    "orders": { "schema": "orders", "description": "Collection of customer orders" },
+    "deliveryAssignments": { "schema": "deliveryAssignments", "description": "Collection of delivery assignments" },
+    "notifications": { "schema": "notifications", "description": "Collection of user notifications" },
+    "supportTickets": { "schema": "supportTickets", "description": "Collection of support tickets" }
+  }
+}
